@@ -57,15 +57,43 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
     /**
      * Android 16+ framework callback (android.app.IBinderSession was added to
      * IServiceConnection.connected). Without this override the framework stub
-     * aborts the process with AbstractMethodError on every bindService result.
+     * aborts the whole virtual process with AbstractMethodError as soon as any
+     * bindService() inside the sandbox resolves. The wrapped connection is the
+     * framework's own ServiceConnectionHolder, so on Android 16+ it declares the
+     * same 4-arg method; we forward via a cached reflective handle and fall back
+     * to the legacy dead-flag path on older platforms.
      */
     public void connected(ComponentName name, IBinder service, IBinderSession callerSession, boolean doNotReEnqueue) throws RemoteException {
+        ComponentName target = mComponentName != null ? mComponentName : name;
         try {
-            mConn.connected(mComponentName != null ? mComponentName : name, service, callerSession, doNotReEnqueue);
-        } catch (AbstractMethodError | NoSuchMethodError e) {
-            connected(name, service, service == null);
+            java.lang.reflect.Method m = sConnected4;
+            if (m == null) {
+                for (java.lang.reflect.Method cand : mConn.getClass().getMethods()) {
+                    Class<?>[] p = cand.getParameterTypes();
+                    if ("connected".equals(cand.getName()) && p.length == 4
+                            && p[0] == ComponentName.class && p[1] == IBinder.class
+                            && p[2] == IBinderSession.class && p[3] == boolean.class) {
+                        cand.setAccessible(true);
+                        sConnected4 = cand;
+                        m = cand;
+                        break;
+                    }
+                }
+            }
+            if (m != null) {
+                m.invoke(mConn, target, service, callerSession, doNotReEnqueue);
+                return;
+            }
+        } catch (java.lang.reflect.InvocationTargetException ite) {
+            Throwable c = ite.getCause();
+            if (c instanceof RemoteException) throw (RemoteException) c;
+            if (c instanceof RuntimeException) throw (RuntimeException) c;
+        } catch (Throwable ignored) {
         }
+        connected(name, service, service == null);
     }
+
+    private static volatile java.lang.reflect.Method sConnected4;
 
     public void connected(ComponentName name, IBinder service, boolean dead) throws RemoteException {
         if (BuildCompat.isOreo()) {
