@@ -1,5 +1,6 @@
 package top.niunaijun.blackbox.fake.delegate;
 
+import android.app.IBinderSession;
 import android.app.IServiceConnection;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -51,6 +52,19 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
     @Override
     public void connected(ComponentName name, IBinder service) throws RemoteException {
         connected(name, service, false);
+    }
+
+    /**
+     * Android 16+ framework callback (android.app.IBinderSession was added to
+     * IServiceConnection.connected). Without this override the framework stub
+     * aborts the process with AbstractMethodError on every bindService result.
+     */
+    public void connected(ComponentName name, IBinder service, IBinderSession callerSession, boolean doNotReEnqueue) throws RemoteException {
+        try {
+            mConn.connected(mComponentName != null ? mComponentName : name, service, callerSession, doNotReEnqueue);
+        } catch (AbstractMethodError | NoSuchMethodError e) {
+            connected(name, service, service == null);
+        }
     }
 
     public void connected(ComponentName name, IBinder service, boolean dead) throws RemoteException {

@@ -42,3 +42,6 @@
     @top.niunaijun.blackreflection.annotation.BConstructor.* <methods>;
     @top.niunaijun.blackreflection.annotation.BConstructorNotProcess.* <methods>;
 }
+-keepclassmembers class top.niunaijun.blackbox.fake.delegate.ServiceConnectionDelegate {
+    public void connected(android.content.ComponentName, android.os.IBinder, android.app.IBinderSession, boolean);
+}

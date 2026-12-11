@@ -22,5 +22,12 @@ import android.content.ComponentName;
 /** @hide */
 interface IServiceConnection {
     void connected(in ComponentName name, IBinder service);
+
+    /**
+     * Android 16+ framework signature. Compiling against this overload lets
+     * ServiceConnectionDelegate override the real abstract method the
+     * framework stub dispatches to, instead of dying with AbstractMethodError.
+     */
+    void connected(in ComponentName name, IBinder service, in IBinderSession callerSession, boolean doNotReEnqueue);
 }
 
