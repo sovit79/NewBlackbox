@@ -24,10 +24,15 @@ jobs:
           cache: 'gradle'
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Accept Android SDK licenses
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || yes | $ANDROID_HOME/tools/bin/sdkmanager --licenses || true
+        run: |
+          export SDKMANAGER=$(ls /usr/local/lib/android/sdk/cmdline-tools/*/bin/sdkmanager /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager 2>/dev/null | head -1)
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          if [ -n "$SDKMANAGER" ]; then
+            yes | $SDKMANAGER --licenses >/dev/null 2>&1 || true
+            for pkg in "platforms;android-35" "build-tools;35.0.0" "ndk;29.0.13846066"; do
+              ls "/usr/local/lib/android/sdk/${pkg%%;*}/${pkg#*;}" >/dev/null 2>&1 || $SDKMANAGER "$pkg" || true
+            done
+          fi
 
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
